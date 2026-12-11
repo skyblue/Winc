@@ -576,6 +576,8 @@ impl App {
             LspComplete => self.show_lsp_completion(),
             LspCodeActions => self.show_lsp_actions(),
             LspRename => self.show_lsp_rename(),
+            CopilotSignIn => self.copilot_sign_in(),
+            CopilotSignOut => self.copilot_sign_out(),
             LspNextProblem | LspPreviousProblem => self.step_lsp_problem(action == LspNextProblem),
             LspStart | LspStop | LspRestart => {
                 let Some(id) = self.editor.active().map(|doc| doc.id) else {

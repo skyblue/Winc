@@ -132,6 +132,8 @@ pub(super) enum Delivery {
     DiagnosticRefresh(ServerKey),
     /// 仅交给一个使用窗口的失败提示，附该次运行的标识。
     Failed(u64),
+    /// Copilot 状态变更通知。
+    CopilotStatus(ServerKey, winc_lsp::CopilotStatus),
 }
 
 /// 进程内全部语言服务器，每个根目录和命令一个进程。
@@ -798,6 +800,7 @@ impl Hub {
         let mut refresh = false;
         let mut inlay_refresh = false;
         let mut diagnostic_refresh = false;
+        let mut copilot_status = None;
         let mut stopped = false;
         let mut ready = false;
         let mut asked = Vec::new();
@@ -827,6 +830,9 @@ impl Hub {
                 Event::SemanticRefresh if !server.stopping => refresh = true,
                 Event::InlayRefresh if !server.stopping => inlay_refresh = true,
                 Event::DiagnosticRefresh if !server.stopping => diagnostic_refresh = true,
+                Event::CopilotStatus(status) if !server.stopping => {
+                    copilot_status = Some(status);
+                }
                 Event::Progress(progress) => {
                     track_progress(&mut server.progress, progress);
                     changed = true;
@@ -976,6 +982,9 @@ impl Hub {
         }
         if diagnostic_refresh {
             self.broadcast(key, || Delivery::DiagnosticRefresh(key.clone()));
+        }
+        if let Some(status) = copilot_status {
+            self.broadcast(key, || Delivery::CopilotStatus(key.clone(), status.clone()));
         }
         if stopped {
             self.exited(key);

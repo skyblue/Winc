@@ -206,6 +206,20 @@ impl App {
             return;
         }
 
+        // 行内代码补全（Ghost text）：普通补全没开时，Tab 键接受补全建议，Esc 键取消建议。
+        let m = self.pointer.modifiers;
+        let modified = m.shift_key() || m.control_key() || m.alt_key() || m.super_key();
+        if !modified && self.focus == Focus::Editor && self.lsp.inline.ghost.is_some() {
+            if matches!(event.logical_key, Key::Named(NamedKey::Tab)) {
+                if self.accept_inline_completion() {
+                    return;
+                }
+            } else if matches!(event.logical_key, Key::Named(NamedKey::Escape)) {
+                self.dismiss_inline_completion();
+                return;
+            }
+        }
+
         // Vim 模式开启时，编辑区的按键先交给 Vim 层，列表中的移动按键换成方向键；Vim 层不处理
         // 的按键继续按原有的顺序处理。
         // 两步组合键的第二步仍由键位表处理；Vim 没有带 `Alt` 的命令，应用绑定的 `Alt` 组合归应用。
@@ -634,7 +648,17 @@ impl App {
                     && let Some(text) = event.text
                     && !text.chars().any(char::is_control)
                 {
+                    let single_char = if text.chars().count() == 1 {
+                        text.chars().next()
+                    } else {
+                        None
+                    };
                     self.insert_typed_text(text.to_string());
+                    if let Some(ch) = single_char {
+                        self.advance_inline_completion_char(ch);
+                    } else if self.lsp.inline.ghost.is_some() {
+                        self.dismiss_inline_completion();
+                    }
                 }
                 return;
             }
@@ -645,6 +669,9 @@ impl App {
 
     /// 在编辑区执行按键或快捷键对应的命令 `command`。
     pub(in crate::app) fn run_key_command(&mut self, command: Command) {
+        if self.lsp.inline.ghost.is_some() {
+            self.dismiss_inline_completion();
+        }
         let head = self.editor.active().map(|d| (d.selection.head, d.revision));
         self.run(command);
         // 可编辑的 Markdown 预览：只移动了光标时，不停留在预览中不显示的块标记里。

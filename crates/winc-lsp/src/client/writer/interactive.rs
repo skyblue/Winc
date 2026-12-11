@@ -30,6 +30,28 @@ pub(super) fn encode(out: &mut String, id: RequestId, uri: &str, request: &Inter
             );
             return;
         }
+        Q::InlineCompletion(_) => "textDocument/inlineCompletion",
+        Q::CopilotSignIn => {
+            let _ = write!(
+                out,
+                r#"{{"jsonrpc":"2.0","id":{id},"method":"signIn","params":{{}}}}"#
+            );
+            return;
+        }
+        Q::CopilotSignOut => {
+            let _ = write!(
+                out,
+                r#"{{"jsonrpc":"2.0","id":{id},"method":"signOut","params":{{}}}}"#
+            );
+            return;
+        }
+        Q::CopilotCheckStatus => {
+            let _ = write!(
+                out,
+                r#"{{"jsonrpc":"2.0","id":{id},"method":"checkStatus","params":{{}}}}"#
+            );
+            return;
+        }
         Q::ResolveInlay(hint) => {
             if let Some(original) = &hint.original {
                 let _ = write!(
@@ -186,6 +208,14 @@ pub(super) fn encode(out: &mut String, id: RequestId, uri: &str, request: &Inter
         Q::SemanticRange(span) | Q::InlayHints(span) => {
             out.push_str(r#","range":"#);
             range(out, *span);
+        }
+        Q::InlineCompletion(query) => {
+            named_position(out, query.position);
+            let _ = write!(
+                out,
+                r#","context":{{"triggerKind":{}}},"formattingOptions":{{"tabSize":{},"insertSpaces":{}}}"#,
+                query.trigger_kind, query.tab_size, query.insert_spaces
+            );
         }
         _ => {}
     }

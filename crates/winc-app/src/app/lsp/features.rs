@@ -58,6 +58,8 @@ pub(super) enum Lane {
     InlayHints,
     /// 鼠标所停的内联提示的详情。
     ResolveInlay,
+    /// 行内代码补全（幽灵文本）。
+    InlineCompletion,
     /// 不与其他请求互相替换的单个请求，以请求编号区分。
     Each(RequestId),
 }
@@ -111,6 +113,12 @@ pub(super) enum Feature {
     InlayHints(std::ops::Range<usize>),
     /// 补充一条内联提示的说明和位置。
     ResolveInlay(crate::app::hits::InlaySpot),
+    /// 行内补全查询。
+    InlineCompletion,
+    /// 登录 GitHub Copilot。
+    CopilotSignIn,
+    /// 退出 GitHub Copilot。
+    CopilotSignOut,
     /// 以服务器拉取的诊断替换它在文档中的诊断。各服务器、各文档的请求互不替换。
     PullDiagnostics,
     /// 查询符号位置，定义和引用失败时执行文本查找。
@@ -131,7 +139,10 @@ impl Feature {
             Self::Hover => Lane::Hover,
             Self::Signature => Lane::Signature,
             Self::Completion => Lane::Completion,
-            Self::ResolveCompletion(_) | Self::PullDiagnostics => return None,
+            Self::ResolveCompletion(_)
+            | Self::PullDiagnostics
+            | Self::CopilotSignIn
+            | Self::CopilotSignOut => return None,
             Self::ResolveSnippet(_) => Lane::ResolveSnippet,
             Self::CompletionDoc { .. } => Lane::CompletionDoc,
             Self::Actions => Lane::Actions,
@@ -144,6 +155,7 @@ impl Feature {
             Self::SemanticRange(_) => Lane::SemanticRange,
             Self::InlayHints(_) => Lane::InlayHints,
             Self::ResolveInlay(_) => Lane::ResolveInlay,
+            Self::InlineCompletion => Lane::InlineCompletion,
         };
         Some(lane)
     }
@@ -315,6 +327,7 @@ impl App {
             .then(|| self.lsp_inlay_tick(now))
             .flatten();
         let i = self.lsp_pull_tick(now);
+        let j = self.lsp_inline_completion_tick(now);
         a.into_iter()
             .chain(b)
             .chain(c)
@@ -324,6 +337,7 @@ impl App {
             .chain(g)
             .chain(h)
             .chain(i)
+            .chain(j)
             .chain(manifest)
             .min()
     }
@@ -648,6 +662,38 @@ impl App {
                 }
                 return;
             }
+            Feature::InlineCompletion => {
+                if let Ok(Response::Interactive(InteractiveResponse::InlineCompletion(items))) =
+                    result
+                {
+                    self.lsp_inline_completion_result(pending, items);
+                }
+                return;
+            }
+            Feature::CopilotSignIn => {
+                if let Ok(Response::Interactive(InteractiveResponse::CopilotSignIn(Some(resp)))) =
+                    result
+                {
+                    self.set_clipboard(resp.user_code.clone(), false);
+                    self.notify(
+                        crate::app::NoticeKind::Info,
+                        format!("GitHub Copilot 授权码: {}（已复制）", resp.user_code),
+                    );
+                    let uri = resp
+                        .verification_uri
+                        .as_deref()
+                        .unwrap_or("https://github.com/login/device");
+                    self.open_link(uri);
+                    if let Some(cmd) = resp.command {
+                        self.execute_lsp_action(wake, cmd);
+                    }
+                }
+                return;
+            }
+            Feature::CopilotSignOut => {
+                self.notify(crate::app::NoticeKind::Info, "GitHub Copilot 已退出登录");
+                return;
+            }
             Feature::PullDiagnostics => {
                 self.lsp_pulled(&key, wake, &pending, result);
                 return;
@@ -773,6 +819,9 @@ impl App {
             | Feature::Highlights { .. }
             | Feature::InlayHints(_)
             | Feature::ResolveInlay(_)
+            | Feature::InlineCompletion
+            | Feature::CopilotSignIn
+            | Feature::CopilotSignOut
             | Feature::PullDiagnostics
             | Feature::Rename => unreachable!(),
             Feature::PrepareRename => {

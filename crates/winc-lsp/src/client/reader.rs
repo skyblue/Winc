@@ -152,6 +152,9 @@ pub(super) fn run(
                     "tsserver/request" => {
                         protocol::tsserver_request(params).map(Event::TsserverRequest)
                     }
+                    "didChangeStatus" | "statusNotification" => {
+                        protocol::copilot_status(params).map(Event::CopilotStatus)
+                    }
                     _ => None,
                 };
                 if let Some(event) = event {

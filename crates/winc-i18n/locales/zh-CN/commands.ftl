@@ -494,3 +494,5 @@ cmd-new-plugin = 插件：新建插件…
 cmd-edit-snippets = 编辑代码片段
 cmd-edit-project-snippets = 编辑项目代码片段
 completion-kind-snippet = 代码片段
+command-copilot-sign-in = GitHub Copilot: 登录
+command-copilot-sign-out = GitHub Copilot: 退出登录

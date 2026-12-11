@@ -15,6 +15,7 @@ mod features;
 pub(crate) mod hover;
 mod hub;
 mod inlays;
+pub(crate) mod inline;
 mod install;
 mod manifest;
 mod navigation;
@@ -297,6 +298,8 @@ pub(crate) struct Manager {
     diagnostics_revision: u64,
     /// 文件树中按路径汇总的 LSP 诊断缓存。
     tree_marks: tree_marks::TreeMarks,
+    /// 行内代码补全（幽灵文本）状态。
+    pub(crate) inline: inline::InlineState,
 }
 
 impl Manager {
@@ -1320,6 +1323,10 @@ impl App {
                 }
                 Delivery::DiagnosticRefresh(key) => self.refresh_lsp_pulls(&key),
                 Delivery::Failed(wake) => notices.push(wake),
+                Delivery::CopilotStatus(_key, status) => {
+                    self.lsp.inline.copilot.status = Some(status);
+                    self.request_redraw();
+                }
             }
         }
         if !detached.is_empty() || exited {

@@ -269,6 +269,8 @@ impl Action {
             LspComplete => "Trigger Language Server Completion",
             LspCodeActions => "Show Code Actions",
             LspRename => "Rename Symbol",
+            CopilotSignIn => "GitHub Copilot: Sign In",
+            CopilotSignOut => "GitHub Copilot: Sign Out",
             NextDifference => "Go to Next Difference",
             PreviousDifference => "Go to Previous Difference",
             DiffCopyToLeft => "Copy to Left",

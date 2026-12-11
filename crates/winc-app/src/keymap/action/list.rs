@@ -363,6 +363,8 @@ pub const ACTIONS: &[Action] = {
         LspComplete,
         LspCodeActions,
         LspRename,
+        CopilotSignIn,
+        CopilotSignOut,
         NextDifference,
         PreviousDifference,
         DiffCopyToLeft,

@@ -33,6 +33,54 @@ pub struct InteractiveOptions {
     pub diagnostic: Option<DiagnosticOptions>,
     /// 是否支持类型层次结构（`typeHierarchyProvider`）。
     pub type_hierarchy: bool,
+    /// 是否支持行内补全（`inlineCompletionProvider`）。
+    pub inline_completion: bool,
+}
+
+/// 一次行内补全请求（`textDocument/inlineCompletion`）的参数。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InlineCompletionQuery {
+    /// 光标位置。
+    pub position: Position,
+    /// 触发方式：1 为主动调用（Invoked），2 为输入时自动触发（Automatic）。
+    pub trigger_kind: u32,
+    /// 制表符宽度。
+    pub tab_size: usize,
+    /// 是否以空格代替制表符。
+    pub insert_spaces: bool,
+}
+
+/// 一项行内补全候选。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InlineCompletionItem {
+    /// 建议插入的文本。
+    pub insert_text: String,
+    /// 替换范围。
+    pub range: Option<Range>,
+    /// 接受后执行的命令。
+    pub command: Option<ServerCommand>,
+}
+
+/// Copilot 服务端状态。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopilotStatus {
+    /// 状态类别："Normal"、"Error"、"Warning"、"Inactive"。
+    pub kind: String,
+    /// 是否正在处理任务。
+    pub busy: bool,
+    /// 附加说明信息。
+    pub message: String,
+}
+
+/// Copilot 登录请求的响应。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopilotSignInResponse {
+    /// GitHub Device Flow 授权码，例如 "ABCD-EFGH"。
+    pub user_code: String,
+    /// 授权网页地址。
+    pub verification_uri: Option<String>,
+    /// 完成流程时执行的命令。
+    pub command: Option<ServerCommand>,
 }
 
 /// 服务器声明的拉取诊断选项。
@@ -362,6 +410,7 @@ pub(super) fn options(caps: Value<'_>, provider: impl Fn(&str) -> bool) -> Inter
                 range: enabled("range"),
             })
         }),
+        inline_completion: provider("inlineCompletionProvider"),
     }
 }
 
@@ -645,6 +694,14 @@ pub enum InteractiveRequest {
     PrepareTypeHierarchy(Position),
     /// 查询类型层次结构项的父级类型与接口（`typeHierarchy/supertypes`）。
     TypeHierarchySupertypes(TypeHierarchyItem),
+    /// 读取光标处的行内补全建议（`textDocument/inlineCompletion`）。
+    InlineCompletion(InlineCompletionQuery),
+    /// 向 Copilot 发起登录（`signIn`）。
+    CopilotSignIn,
+    /// 向 Copilot 发起登出（`signOut`）。
+    CopilotSignOut,
+    /// 检查 Copilot 状态（`checkStatus`）。
+    CopilotCheckStatus,
 }
 
 /// 准备得到的类型层次结构项，供后续 `supertypes` 请求原样回传。
@@ -693,6 +750,12 @@ pub enum InteractiveResponse {
     TypeHierarchyItems(Vec<TypeHierarchyItem>),
     /// 父级类型与接口的位置列表。
     Locations(Vec<Location>),
+    /// 行内补全建议列表。
+    InlineCompletion(Vec<InlineCompletionItem>),
+    /// Copilot 登录响应。
+    CopilotSignIn(Option<CopilotSignInResponse>),
+    /// Copilot 状态响应。
+    CopilotStatus(Option<CopilotStatus>),
 }
 
 /// 服务器发起的请求标识，保留字符串或整数的协议写法。
@@ -736,6 +799,14 @@ pub(crate) enum InteractiveKind {
     PrepareTypeHierarchy,
     /// 查询父级类型。
     TypeHierarchySupertypes,
+    /// 行内补全建议。
+    InlineCompletion,
+    /// Copilot 登录。
+    CopilotSignIn,
+    /// Copilot 登出。
+    CopilotSignOut,
+    /// Copilot 检查状态。
+    CopilotCheckStatus,
 }
 
 impl InteractiveRequest {
@@ -760,6 +831,10 @@ impl InteractiveRequest {
             Self::Diagnostics(_) => K::Diagnostics,
             Self::PrepareTypeHierarchy(_) => K::PrepareTypeHierarchy,
             Self::TypeHierarchySupertypes(_) => K::TypeHierarchySupertypes,
+            Self::InlineCompletion(_) => K::InlineCompletion,
+            Self::CopilotSignIn => K::CopilotSignIn,
+            Self::CopilotSignOut => K::CopilotSignOut,
+            Self::CopilotCheckStatus => K::CopilotCheckStatus,
         }
     }
 
@@ -786,6 +861,8 @@ impl InteractiveRequest {
             Self::ResolveInlay(hint) => caps.inlay_hints == Some(true) && hint.resolvable(),
             Self::Diagnostics(_) => caps.diagnostic.is_some(),
             Self::PrepareTypeHierarchy(_) | Self::TypeHierarchySupertypes(_) => caps.type_hierarchy,
+            Self::InlineCompletion(_) => caps.inline_completion,
+            Self::CopilotSignIn | Self::CopilotSignOut | Self::CopilotCheckStatus => true,
         }
     }
 }
@@ -818,6 +895,10 @@ pub(crate) fn interactive_response(
         K::Diagnostics => R::Diagnostics(report(value)?),
         K::PrepareTypeHierarchy => R::TypeHierarchyItems(type_hierarchy_items(value)?),
         K::TypeHierarchySupertypes => R::Locations(type_hierarchy_locations(value)?),
+        K::InlineCompletion => R::InlineCompletion(inline_completions(value)?),
+        K::CopilotSignIn => R::CopilotSignIn(copilot_sign_in(value)),
+        K::CopilotSignOut => R::Executed,
+        K::CopilotCheckStatus => R::CopilotStatus(copilot_status(value)),
     })
 }
 
@@ -934,6 +1015,62 @@ pub(crate) fn tsserver_request(params: Value<'_>) -> Option<TsserverRequest> {
         command,
         args: args.to_owned(),
         nested: false,
+    })
+}
+
+/// 解码行内补全候选列表。
+fn inline_completions(value: Value<'_>) -> Option<Vec<InlineCompletionItem>> {
+    if value.is_null() {
+        return Some(Vec::new());
+    }
+    if let Some(items) = value.field("items") {
+        list(items, inline_completion_item)
+    } else if value.array().is_some() {
+        list(value, inline_completion_item)
+    } else {
+        None
+    }
+}
+
+/// 解码单个行内补全候选。
+fn inline_completion_item(value: Value<'_>) -> Option<InlineCompletionItem> {
+    let insert_text = value.field("insertText")?.text()?;
+    let range = value.field("range").and_then(super::range);
+    let command = value.field("command").and_then(command);
+    Some(InlineCompletionItem {
+        insert_text,
+        range,
+        command,
+    })
+}
+
+/// 解码 Copilot 登录响应。
+pub(crate) fn copilot_sign_in(value: Value<'_>) -> Option<CopilotSignInResponse> {
+    let user_code = value.field("userCode")?.text()?;
+    let verification_uri = value.field("verificationUri").and_then(Value::text);
+    let command = value.field("command").and_then(command);
+    Some(CopilotSignInResponse {
+        user_code,
+        verification_uri,
+        command,
+    })
+}
+
+/// 解码 Copilot 状态通知或检查响应。
+pub(crate) fn copilot_status(value: Value<'_>) -> Option<CopilotStatus> {
+    let kind = value
+        .field("kind")
+        .and_then(Value::text)
+        .unwrap_or_default();
+    let busy = value.field("busy").is_some_and(Value::is_true);
+    let message = value
+        .field("message")
+        .and_then(Value::text)
+        .unwrap_or_default();
+    Some(CopilotStatus {
+        kind,
+        busy,
+        message,
     })
 }
 
