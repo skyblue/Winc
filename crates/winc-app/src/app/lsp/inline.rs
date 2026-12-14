@@ -1,5 +1,6 @@
 //! 行内代码补全（Ghost Text / Inline Completion）：触发、版本校验、幽灵行排版与接受。
 
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use winc_core::{Change, EditKind, Selection, Transaction};
@@ -334,6 +335,7 @@ impl App {
 
     /// 向 Copilot 发起登录请求（Device Flow）。
     pub(in crate::app) fn copilot_sign_in(&mut self) {
+        // 先尝试通过当前文档已关联的服务器发送
         let sent = self.request_lsp(Feature::CopilotSignIn, |_doc, caps| {
             if !caps.interactive.inline_completion {
                 return None;
@@ -342,12 +344,69 @@ impl App {
                 InteractiveRequest::CopilotSignIn,
             ))
         });
-        if !sent {
-            self.notify(
-                crate::app::NoticeKind::Warning,
-                "未找到支持 Copilot 的语言服务器",
-            );
+        if sent {
+            return;
         }
+
+        // 若当前未关联支持 inlineCompletion 的服务，尝试从运行中的会话中直接定位 Copilot 服务器
+        let owner = self.lsp_owner();
+        let hub = self.lsp_hub();
+        let mut hub = hub.borrow_mut();
+        let direct_key = hub.servers().find_map(|(k, s)| {
+            (s.live()
+                && s.caps
+                    .as_ref()
+                    .is_some_and(|c| c.interactive.inline_completion))
+            .then(|| (*k).clone())
+        });
+
+        if let Some(key) = direct_key {
+            let session = self.lsp.sessions.get(&key);
+            let uri = session
+                .and_then(|s| s.documents.values().next().map(|d| d.uri.clone()))
+                .unwrap_or_else(|| "file:///copilot".to_string());
+            let request = winc_lsp::Request::Interactive(InteractiveRequest::CopilotSignIn);
+            hub.request(&key, owner, uri, 0, request);
+            return;
+        }
+
+        // 若进程未运行，检查系统中是否存在 copilot-language-server 并自动触发启动
+        let shell = self.format.formatter.shell().clone();
+        if let Some(copilot_bin) = shell.find(winc_lsp::COPILOT_SERVER) {
+            let root = self
+                .editor
+                .root()
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from("/"));
+            let key = ServerKey {
+                root: root.clone(),
+                program: copilot_bin,
+                args: vec![std::ffi::OsString::from("--stdio")],
+                options: None,
+                user_options: None,
+                overrides: Vec::new(),
+                plugin_env: false,
+                project: None,
+                env: Vec::new(),
+            };
+            drop(hub);
+            // 自动开启 LSP 模块并启动 Copilot 会话
+            if self.config.lsp_enabled != Some(true) {
+                self.config.lsp_enabled = Some(true);
+            }
+            let active_id = self.editor.active().map(|d| d.id);
+            self.start_lsp(key, active_id);
+            self.notify(
+                crate::app::NoticeKind::Info,
+                "正在启动 GitHub Copilot 语言服务，请稍候片刻再次点击登录...",
+            );
+            return;
+        }
+
+        self.notify(
+            crate::app::NoticeKind::Warning,
+            "未找到支持 Copilot 的语言服务器（请确保已安装 copilot-language-server）",
+        );
     }
 
     /// 向 Copilot 发起登出。

@@ -368,7 +368,14 @@ impl App {
         let platform = plugin
             .then(|| super::plugins::program_platform(Some(path)))
             .flatten();
-        if configured.is_none() && winc_lsp::auto_servers(language).next().is_none() {
+        let has_copilot = self
+            .format
+            .formatter
+            .shell()
+            .peek(winc_lsp::COPILOT_SERVER)
+            .is_some_and(|p| p.is_some());
+        if configured.is_none() && winc_lsp::auto_servers(language).next().is_none() && !has_copilot
+        {
             return;
         }
         let folder = self.editor.root();
@@ -506,6 +513,32 @@ impl App {
                     .map(|key| key.configured(&settings, project_options.as_ref()));
                 servers.push(Found {
                     server,
+                    vue: false,
+                    reuse: None,
+                    project: false,
+                    install: None,
+                });
+            }
+            // 若系统环境中安装有 copilot-language-server，为文档附加 Copilot 行内补全服务。
+            if let Some(copilot_bin) = shell.find(winc_lsp::COPILOT_SERVER) {
+                let copilot_root = folder
+                    .clone()
+                    .or_else(|| path.parent().map(Path::to_path_buf))
+                    .unwrap_or_else(|| PathBuf::from("/"));
+                let key = ServerKey {
+                    root: copilot_root,
+                    program: copilot_bin,
+                    args: vec![OsString::from("--stdio")],
+                    options: None,
+                    user_options: None,
+                    overrides: Vec::new(),
+                    plugin_env: false,
+                    project: None,
+                    env: Vec::new(),
+                };
+                let key = key.configured(&settings, project_options.as_ref());
+                servers.push(Found {
+                    server: Ok(key),
                     vue: false,
                     reuse: None,
                     project: false,

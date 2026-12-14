@@ -44,6 +44,9 @@ pub const TYPESCRIPT_SERVER: &str = "typescript-language-server";
 /// TypeScript 5、6 的同名程序不支持这两个参数。
 pub const TYPESCRIPT_NATIVE: &str = "tsc";
 
+/// GitHub Copilot 官方语言服务器的名称。
+pub const COPILOT_SERVER: &str = "copilot-language-server";
+
 /// 内置服务器（项，14）。未配置命令时，同一语言按表中顺序选取第一个已安装且参与自动选择的
 /// 命令。
 ///
