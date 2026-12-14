@@ -2,10 +2,7 @@
   "name": "winc-turbo-console-log",
   "private": true,
   "scripts": {
-    "test": "node build.cjs && node --test log.test.cjs",
+    "test": "node --test log.test.cjs",
     "build": "node build.cjs"
-  },
-  "dependencies": {
-    "@babel/parser": "7.28.5"
   }
 }

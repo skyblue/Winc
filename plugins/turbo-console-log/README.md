@@ -16,7 +16,9 @@
 
 ## 开发
 
-运行 `npm ci && npm test` 构建、测试，然后用 `winc plugin check dist` 校验。开发时可直接加载 dist。Winc 当前的 plugin pack 会跳过命令参数引用的脚本，请用以下命令打包。
+在 Winc 中选择「加载开发插件」，直接选择本目录 `plugins/turbo-console-log`，无需构建或安装 npm 依赖。运行 `winc plugin check .` 校验，`npm test` 测试，`npm run build` 生成 dist。
+
+解析器来自 `@babel/parser@7.28.5` 的 `lib/index.js`，随附原始许可证。Winc 当前的 plugin pack 会跳过命令参数引用的脚本，请用以下命令打包。
 
 ```sh
 (cd dist && zip -j ../turbo-console-log.zip plugin.json log.cjs parser.cjs LICENSE-babel.txt)

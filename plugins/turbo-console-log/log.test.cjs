@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const transform = require('./dist/log.cjs');
+const transform = require('./log.cjs');
 
 test('multiline TS declaration, CRLF, indentation and trailing comment', () => {
   const src = 'function f() {\r\n  const n: number = add(\r\n    1, 2\r\n  ); // sum\r\n}';

@@ -1,0 +1,181 @@
+{
+  "$schema": "https://niox1337.github.io/winc-plugin-docs/schema/plugin.schema.json",
+  "id": "turbo-console-log",
+  "name": "Turbo Console Log",
+  "description": "为 JavaScript 和 TypeScript 插入和管理调试日志",
+  "version": "0.1.0",
+  "winc": ">=0.3.528",
+  "permissions": [
+    {
+      "kind": "process",
+      "command": "node"
+    }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "selection",
+        "title": "Turbo Console Log · 输出选中变量",
+        "command": "node",
+        "args": [
+          "${plugin:dir}/log.cjs",
+          "selection",
+          "${file:name}",
+          "${file:line}",
+          "${selection:text}"
+        ],
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "replaceDocument",
+        "when": {
+          "extensions": [
+            "js",
+            "jsx",
+            "ts",
+            "tsx",
+            "mjs",
+            "cjs",
+            "mts",
+            "cts"
+          ]
+        }
+      },
+      {
+        "id": "line",
+        "title": "Turbo Console Log · 输出当前行声明的变量",
+        "command": "node",
+        "args": [
+          "${plugin:dir}/log.cjs",
+          "line",
+          "${file:name}",
+          "${file:line}"
+        ],
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "replaceDocument",
+        "when": {
+          "extensions": [
+            "js",
+            "jsx",
+            "ts",
+            "tsx",
+            "mjs",
+            "cjs",
+            "mts",
+            "cts"
+          ]
+        }
+      },
+      {
+        "id": "comment",
+        "title": "Turbo Console Log · 注释全部日志",
+        "command": "node",
+        "args": [
+          "${plugin:dir}/log.cjs",
+          "comment",
+          "${file:name}"
+        ],
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "replaceDocument",
+        "when": {
+          "extensions": [
+            "js",
+            "jsx",
+            "ts",
+            "tsx",
+            "mjs",
+            "cjs",
+            "mts",
+            "cts"
+          ]
+        }
+      },
+      {
+        "id": "uncomment",
+        "title": "Turbo Console Log · 取消注释全部日志",
+        "command": "node",
+        "args": [
+          "${plugin:dir}/log.cjs",
+          "uncomment",
+          "${file:name}"
+        ],
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "replaceDocument",
+        "when": {
+          "extensions": [
+            "js",
+            "jsx",
+            "ts",
+            "tsx",
+            "mjs",
+            "cjs",
+            "mts",
+            "cts"
+          ]
+        }
+      },
+      {
+        "id": "delete",
+        "title": "Turbo Console Log · 删除全部日志",
+        "command": "node",
+        "args": [
+          "${plugin:dir}/log.cjs",
+          "delete",
+          "${file:name}"
+        ],
+        "in": "background",
+        "save": "none",
+        "stdin": "document",
+        "output": "replaceDocument",
+        "when": {
+          "extensions": [
+            "js",
+            "jsx",
+            "ts",
+            "tsx",
+            "mjs",
+            "cjs",
+            "mts",
+            "cts"
+          ]
+        }
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "selection",
+        "key": "ctrl+alt+i"
+      },
+      {
+        "command": "line",
+        "key": "ctrl+alt+o"
+      },
+      {
+        "command": "comment",
+        "key": "alt+shift+c"
+      },
+      {
+        "command": "uncomment",
+        "key": "alt+shift+u"
+      },
+      {
+        "command": "delete",
+        "key": "alt+shift+d"
+      }
+    ],
+    "menus": [
+      {
+        "command": "selection",
+        "where": [
+          "selection"
+        ]
+      }
+    ]
+  }
+}
