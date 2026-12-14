@@ -41,6 +41,7 @@ mod icons;
 mod samples;
 mod server;
 mod sparkle;
+mod sync;
 mod syntax;
 mod vim;
 
@@ -50,11 +51,12 @@ fn main() -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("samples") => samples::samples().map(|_| true).map_err(|e| e.to_string()),
         Some("app") => app_options(&args[1..])
-            .and_then(|(target, prebuilt)| dmg::app(target, prebuilt))
+            .and_then(|(target, prebuilt, fast, install)| dmg::app(target, prebuilt, fast, install))
             .map(|(app, version)| {
                 println!("{}（{version}）", app.display());
                 true
             }),
+        Some("sync") => sync::run(&args[1..]),
         Some("sparkle") => sparkle::unpacked().map(|dir| {
             println!("{}", dir.join("bin").display());
             true
@@ -86,7 +88,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "用法：cargo xtask samples | bench [次数] | app [--target 目标] [--no-build] | icons 目录 | server [目标…] | sparkle | linux-appcast 目录 地址 AppImage… | windows-appcast 目录 地址 安装包… | dmg [--app 路径] [--output 路径] | test [--all] [--base 提交] [-- 参数] | tidy | vim-fixtures [--check] [--full] [--vim 路径]"
+                "用法：cargo xtask samples | bench [次数] | app [--target 目标] [--no-build] [--fast] [--install] | sync [--install] [--full] [--branches b1,b2] | icons 目录 | server [目标…] | sparkle | linux-appcast 目录 地址 AppImage… | windows-appcast 目录 地址 安装包… | dmg [--app 路径] [--output 路径] | test [--all] [--base 提交] [-- 参数] | tidy | vim-fixtures [--check] [--full] [--vim 路径]"
             );
             return ExitCode::from(2);
         }
@@ -102,19 +104,23 @@ fn main() -> ExitCode {
     }
 }
 
-/// 解析 `app` 的目标架构参数（`--target`）和是否跳过构建（`--no-build`）。
-fn app_options(args: &[String]) -> Result<(Option<&str>, bool), String> {
+/// 解析 `app` 的目标架构参数（`--target`）、是否跳过构建（`--no-build`）、快速并行（`--fast`）以及安装（`--install`）。
+fn app_options(args: &[String]) -> Result<(Option<&str>, bool, bool, bool), String> {
     let mut target = None;
     let mut prebuilt = false;
+    let mut fast = false;
+    let mut install = false;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--target" => target = Some(args.next().ok_or("--target 后面要跟目标")?.as_str()),
             "--no-build" => prebuilt = true,
+            "--fast" => fast = true,
+            "--install" => install = true,
             other => return Err(format!("app 不认识参数 {other}")),
         }
     }
-    Ok((target, prebuilt))
+    Ok((target, prebuilt, fast, install))
 }
 
 /// 解析 `dmg` 的已有应用路径（`--app`）和输出路径（`--output`）。
@@ -161,31 +167,37 @@ fn root() -> PathBuf {
 
 /// 构建 release 版的主程序 `winc-app` 和终端模块的辅助进程 `winc-pty`。
 ///
-/// `targets` 为空时构建本机架构，否则构建列出的各个目标（如 `aarch64-apple-darwin`）。构建带
-/// `--locked`，依赖版本与 `Cargo.lock` 一致。
-///
-/// # Errors
-///
-/// `cargo build` 启动失败或退出状态非零时返回错误描述。
-fn build_release(targets: &[&str]) -> Result<(), String> {
-    let status = Command::new(env!("CARGO"))
-        .args([
-            "build",
-            "--release",
-            "--locked",
-            "-p",
-            "winc",
-            "-p",
-            "winc-pty",
-        ])
-        .args(targets.iter().flat_map(|t| ["--target", t]))
-        .current_dir(root())
-        .status()
-        .map_err(|e| e.to_string())?;
+/// `fast` 为真时开启 Thin LTO 与 16 单元并行代码生成，大幅提升日常构建速度。
+pub(crate) fn build_release_with_opts(targets: &[&str], fast: bool) -> Result<(), String> {
+    let mut cmd = Command::new(env!("CARGO"));
+    cmd.args([
+        "build",
+        "--release",
+        "--locked",
+        "-p",
+        "winc",
+        "-p",
+        "winc-pty",
+    ]);
+    if fast {
+        cmd.args([
+            "--config",
+            "profile.release.lto=\"thin\"",
+            "--config",
+            "profile.release.codegen-units=16",
+        ]);
+    }
+    cmd.args(targets.iter().flat_map(|t| ["--target", *t]))
+        .current_dir(root());
+    let status = cmd.status().map_err(|e| e.to_string())?;
     if !status.success() {
         return Err("release 构建失败".into());
     }
     Ok(())
+}
+
+fn build_release(targets: &[&str]) -> Result<(), String> {
+    build_release_with_opts(targets, false)
 }
 
 /// 执行命令并等待进程结束。

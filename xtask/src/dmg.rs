@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use crate::{build_release, root, run, sparkle};
+use crate::{root, run, sparkle};
 
 #[cfg(unix)]
 mod finder;
@@ -32,7 +32,12 @@ const APP_NAME: &str = "Winc";
 /// # Errors
 ///
 /// 不在 macOS 上、目标不认识、构建或签名失败时返回原因。
-pub fn app(target: Option<&str>, prebuilt: bool) -> Result<(PathBuf, String), String> {
+pub fn app(
+    target: Option<&str>,
+    prebuilt: bool,
+    fast: bool,
+    install: bool,
+) -> Result<(PathBuf, String), String> {
     if !cfg!(target_os = "macos") {
         return Err("应用包只能在 macOS 上做".into());
     }
@@ -47,7 +52,7 @@ pub fn app(target: Option<&str>, prebuilt: bool) -> Result<(PathBuf, String), St
         }
     };
     if !prebuilt {
-        build_release(target.as_slice())?;
+        crate::build_release_with_opts(target.as_slice(), fast)?;
     }
     let io = |e: std::io::Error| e.to_string();
     let release = root().join("target/release");
@@ -121,6 +126,13 @@ pub fn app(target: Option<&str>, prebuilt: bool) -> Result<(PathBuf, String), St
         println!(
             "没有配置更新通道和公钥（WINC_UPDATE_CHANNELS、WINC_UPDATE_PUBLIC_KEY）：这个应用包不检查更新"
         );
+    }
+    if install {
+        if let Ok(home) = std::env::var("HOME") {
+            let dest = PathBuf::from(home).join("Applications/winc.app");
+            run(Command::new("ditto").arg(&app).arg(&dest))?;
+            println!("已自动安装到: {}", dest.display());
+        }
     }
     Ok((app, version.to_owned()))
 }
@@ -213,7 +225,7 @@ pub fn dmg(signed: Option<&Path>, output: Option<&Path>) -> Result<(), String> {
                 .arg(app))?;
             (app.to_path_buf(), bundle_version(app)?)
         }
-        None => app(None, false)?,
+        None => app(None, false, false, false)?,
     };
     let arch = app_arch(&app)?;
     // 卷图标用应用里的图标。
