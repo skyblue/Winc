@@ -525,11 +525,14 @@ impl App {
                     .clone()
                     .or_else(|| path.parent().map(Path::to_path_buf))
                     .unwrap_or_else(|| PathBuf::from("/"));
+                let options = Some(
+                    r#"{"editorInfo":{"name":"winc","version":"0.3.528"},"editorPluginInfo":{"name":"winc-copilot","version":"0.1.0"}}"#.to_string()
+                );
                 let key = ServerKey {
                     root: copilot_root,
                     program: copilot_bin,
                     args: vec![OsString::from("--stdio")],
-                    options: None,
+                    options,
                     user_options: None,
                     overrides: Vec::new(),
                     plugin_env: false,

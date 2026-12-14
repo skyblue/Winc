@@ -25,6 +25,8 @@ pub(crate) struct InlineGhost {
     pub(crate) head: usize,
     /// 光标所在显示行（row）。
     pub(crate) cursor_row: usize,
+    /// 替换范围起点在文档中的字符偏移；为 None 时直接插入光标处。
+    pub(crate) replace_start: usize,
     /// 第一行紧随光标后的灰字。
     pub(crate) first_line: String,
     /// 光标所在行下方推开的虚拟幽灵行。
@@ -42,6 +44,7 @@ impl InlineGhost {
         revision: u64,
         head: usize,
         cursor_row: usize,
+        replace_start: usize,
         text: &str,
         command: Option<ServerCommand>,
     ) -> Option<Self> {
@@ -49,7 +52,20 @@ impl InlineGhost {
         if normalized.is_empty() {
             return None;
         }
-        let mut lines = normalized.split('\n');
+
+        // 计算光标之后的幽灵展示部分：如果 replace_start <= head，把已被键入的前缀切除
+        let display_suffix = if head >= replace_start {
+            let prefix_len = head - replace_start;
+            let char_count = normalized.chars().count();
+            if prefix_len >= char_count {
+                return None;
+            }
+            normalized.chars().skip(prefix_len).collect::<String>()
+        } else {
+            normalized.clone()
+        };
+
+        let mut lines = display_suffix.split('\n');
         let first_line = lines.next().unwrap_or("").to_owned();
         let ghost_lines = lines.map(ToOwned::to_owned).collect();
         Some(Self {
@@ -57,6 +73,7 @@ impl InlineGhost {
             revision,
             head,
             cursor_row,
+            replace_start,
             first_line,
             ghost_lines,
             insert_text: normalized,
@@ -211,6 +228,7 @@ impl App {
     pub(super) fn lsp_inline_completion_result(
         &mut self,
         pending: Pending,
+        encoding: PositionEncoding,
         items: Vec<winc_lsp::InlineCompletionItem>,
     ) {
         let Some(doc) = self.editor.active() else {
@@ -236,13 +254,21 @@ impl App {
         }
 
         let head = pending.selection.head;
-        let line = doc.text().rope().map(|r| r.char_to_line(head)).unwrap_or(0);
+        let rope = doc.text().rope();
+        let replace_start = first
+            .range
+            .and_then(|r| rope.and_then(|t| encoding.char_range(t, r)))
+            .map(|r| r.start)
+            .unwrap_or(head);
+
+        let line = rope.map(|r| r.char_to_line(head)).unwrap_or(0);
         let cursor_row = doc.row_of(line);
         if let Some(ghost) = InlineGhost::from_insert_text(
             doc.id,
             doc.revision,
             head,
             cursor_row,
+            replace_start,
             &first.insert_text,
             first.command,
         ) {
@@ -286,13 +312,20 @@ impl App {
             return false;
         }
 
+        let replace_start = ghost.replace_start;
         let head = ghost.head;
+        let removed_text = doc
+            .text()
+            .rope()
+            .map(|r| r.slice(replace_start..head).to_string())
+            .unwrap_or_default();
+
         let changes = vec![Change {
-            start: head,
-            removed: String::new(),
+            start: replace_start,
+            removed: removed_text,
             inserted: ghost.insert_text.clone(),
         }];
-        let target = head + ghost.insert_text.chars().count();
+        let target = replace_start + ghost.insert_text.chars().count();
         let after = Selection::point(target);
         doc.apply(Transaction::new(
             changes,
@@ -378,11 +411,14 @@ impl App {
                 .root()
                 .map(Path::to_path_buf)
                 .unwrap_or_else(|| PathBuf::from("/"));
+            let options = Some(
+                r#"{"editorInfo":{"name":"winc","version":"0.3.528"},"editorPluginInfo":{"name":"winc-copilot","version":"0.1.0"}}"#.to_string()
+            );
             let key = ServerKey {
                 root: root.clone(),
                 program: copilot_bin,
                 args: vec![std::ffi::OsString::from("--stdio")],
-                options: None,
+                options,
                 user_options: None,
                 overrides: Vec::new(),
                 plugin_env: false,
@@ -442,6 +478,7 @@ mod tests {
             10,
             50,
             5,
+            50,
             "first_suffix\n    second_line\n    third_line",
             None,
         )
@@ -455,7 +492,7 @@ mod tests {
     #[test]
     fn test_inline_ghost_advance_char() {
         let mut ghost =
-            InlineGhost::from_insert_text(DocumentId(1), 10, 50, 5, "abc\nxyz", None).unwrap();
+            InlineGhost::from_insert_text(DocumentId(1), 10, 50, 5, 50, "abc\nxyz", None).unwrap();
 
         assert!(ghost.advance_char('a', 11));
         assert_eq!(ghost.first_line, "bc");
@@ -469,7 +506,7 @@ mod tests {
     #[test]
     fn test_inline_ghost_crlf_normalization() {
         let ghost =
-            InlineGhost::from_insert_text(DocumentId(2), 1, 0, 0, "line1\r\nline2\rline3", None)
+            InlineGhost::from_insert_text(DocumentId(2), 1, 0, 0, 0, "line1\r\nline2\rline3", None)
                 .unwrap();
 
         assert_eq!(ghost.first_line, "line1");
@@ -479,7 +516,8 @@ mod tests {
 
     #[test]
     fn test_inline_ghost_exhausted() {
-        let mut ghost = InlineGhost::from_insert_text(DocumentId(3), 1, 0, 0, "hi", None).unwrap();
+        let mut ghost =
+            InlineGhost::from_insert_text(DocumentId(3), 1, 0, 0, 0, "hi", None).unwrap();
 
         assert!(!ghost.is_exhausted());
         assert!(ghost.advance_char('h', 2));
@@ -491,7 +529,7 @@ mod tests {
     #[test]
     fn test_inline_state_dismiss() {
         let mut state = InlineState::default();
-        state.ghost = InlineGhost::from_insert_text(DocumentId(1), 1, 0, 0, "foo", None);
+        state.ghost = InlineGhost::from_insert_text(DocumentId(1), 1, 0, 0, 0, "foo", None);
         state.due = Some(Instant::now());
         assert!(state.ghost.is_some());
         assert!(state.due.is_some());

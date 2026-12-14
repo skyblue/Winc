@@ -666,7 +666,7 @@ impl App {
                 if let Ok(Response::Interactive(InteractiveResponse::InlineCompletion(items))) =
                     result
                 {
-                    self.lsp_inline_completion_result(pending, items);
+                    self.lsp_inline_completion_result(pending, encoding, items);
                 }
                 return;
             }
