@@ -367,6 +367,10 @@ settings-vim-mode-desc = 在编辑区、预览与列表中使用 Vim 的模式�
 settings-git-path = Git 程序
 settings-git-path-auto = 自动查找
 settings-git-path-desc = 留空时在 PATH 中查找
+settings-group-ai-completion = AI 补全
+settings-ai-copilot = GitHub Copilot
+settings-ai-copilot-desc = 在代码编辑区显示 GitHub Copilot 的行内代码补全与建议（按 Tab 接受）
+
 settings-git-generate-commit-message = 生成提交信息
 settings-git-generate-commit-message-desc = 在提交视图中用模型生成提交信息
 settings-ai-commit-prompt = 提交信息提示词

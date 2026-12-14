@@ -201,6 +201,7 @@ impl Setting {
             | Setting::GitConfirmCommitAll
             | Setting::GitCombinedDiff
             | Setting::GitGenerateCommitMessage
+            | Setting::AiCopilot
             | Setting::ExplorerMenu
             | Setting::FileAssociations
             | Setting::TerminalModule

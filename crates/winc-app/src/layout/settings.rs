@@ -423,6 +423,8 @@ pub enum Setting {
     AiTimeout,
     /// 验证模型服务的证书（`ai.verifyCertificate`）。
     AiVerifyCertificate,
+    /// 是否启用 GitHub Copilot 行内代码补全（`ai.copilot`）。
+    AiCopilot,
     /// 「请求头」一组中名为该值的请求头（`ai.headers` 中的一项），右侧填写值。
     AiHeader(&'static str),
     /// 「请求头」一组末尾的「添加请求头…」：按「名称: 值」填写一项。

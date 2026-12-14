@@ -367,6 +367,10 @@ settings-vim-mode-desc = Use Vim modes and keys in the editor, previews and list
 settings-git-path = Git Program
 settings-git-path-auto = Automatic
 settings-git-path-desc = Found on PATH when empty
+settings-group-ai-completion = AI Completions
+settings-ai-copilot = GitHub Copilot
+settings-ai-copilot-desc = Show GitHub Copilot inline code completions and suggestions as you type (press Tab to accept)
+
 settings-git-generate-commit-message = Generate Commit Messages
 settings-git-generate-commit-message-desc = Generate commit messages with the model in the commit view
 settings-ai-commit-prompt = Commit Message Prompt

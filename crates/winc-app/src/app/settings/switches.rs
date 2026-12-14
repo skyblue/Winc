@@ -100,6 +100,7 @@ impl App {
             Setting::GitGenerateCommitMessage => {
                 self.config.git_generate_commit_message == Some(true)
             }
+            Setting::AiCopilot => self.config.ai_copilot != Some(false),
             Setting::GitTree => !self.git.commit.flat(),
             Setting::GitStagingArea => self.config.git_staging_area == Some(true),
             Setting::GitConfirmCommitAll => self.config.git_confirm_commit_all != Some(false),
@@ -279,6 +280,12 @@ impl App {
             Setting::GitAutoFetch => self.config.git_auto_fetch = Some(on),
             Setting::GitLogAllBranches => self.config.git_log_all_branches = Some(on),
             Setting::GitGenerateCommitMessage => self.config.git_generate_commit_message = Some(on),
+            Setting::AiCopilot => {
+                self.config.ai_copilot = Some(on);
+                if !on {
+                    self.dismiss_inline_completion();
+                }
+            }
             Setting::TerminalModule => self.config.terminal_enabled = Some(on),
             Setting::RemoteModule => self.config.remote_enabled = Some(on),
             Setting::LspModule => self.config.lsp_enabled = Some(on),

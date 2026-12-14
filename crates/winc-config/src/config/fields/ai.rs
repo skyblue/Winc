@@ -6,6 +6,7 @@ use super::*;
 pub(super) const AI: &[Field] = &[
     string_field!("baseUrl", ai_base_url),
     string_field!("apiKey", ai_api_key),
+    bool_field!("copilot", ai_copilot),
     bool_field!("verifyCertificate", ai_verify_certificate),
     Field {
         key: "protocol",

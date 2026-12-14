@@ -445,6 +445,7 @@ impl SettingsPage {
             SettingsPage::Ai => {
                 let headers = listed.ai_headers.iter().map(|&name| S::AiHeader(name));
                 vec![
+                    group(t!("settings-group-ai-completion"), vec![S::AiCopilot]),
                     group(
                         t!("settings-group-features"),
                         vec![S::GitGenerateCommitMessage, S::AiCommitPrompt],
@@ -723,6 +724,7 @@ impl Setting {
             S::GitCommitHistory | S::GitLineCounts => SettingsPage::Git,
             S::GitRememberCredentials | S::GitTrustAllRepositories => SettingsPage::Git,
             S::GitGenerateCommitMessage
+            | S::AiCopilot
             | S::AiBaseUrl
             | S::AiApiKey
             | S::AiProtocol

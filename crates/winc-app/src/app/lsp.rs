@@ -368,12 +368,14 @@ impl App {
         let platform = plugin
             .then(|| super::plugins::program_platform(Some(path)))
             .flatten();
-        let has_copilot = self
-            .format
-            .formatter
-            .shell()
-            .peek(winc_lsp::COPILOT_SERVER)
-            .is_some_and(|p| p.is_some());
+        let copilot_enabled = self.config.ai_copilot != Some(false);
+        let has_copilot = copilot_enabled
+            && self
+                .format
+                .formatter
+                .shell()
+                .peek(winc_lsp::COPILOT_SERVER)
+                .is_some_and(|p| p.is_some());
         if configured.is_none() && winc_lsp::auto_servers(language).next().is_none() && !has_copilot
         {
             return;
@@ -519,8 +521,8 @@ impl App {
                     install: None,
                 });
             }
-            // 若系统环境中安装有 copilot-language-server，为文档附加 Copilot 行内补全服务。
-            if let Some(copilot_bin) = shell.find(winc_lsp::COPILOT_SERVER) {
+            // 若系统环境中安装有 copilot-language-server 且未在设置中关闭，为文档附加 Copilot 行内补全服务。
+            if copilot_enabled && let Some(copilot_bin) = shell.find(winc_lsp::COPILOT_SERVER) {
                 let copilot_root = folder
                     .clone()
                     .or_else(|| path.parent().map(Path::to_path_buf))

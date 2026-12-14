@@ -149,6 +149,13 @@ impl InlineState {
 impl App {
     /// 检查并推进行内补全的定时请求。
     pub(super) fn lsp_inline_completion_tick(&mut self, now: Instant) -> Option<Instant> {
+        if self.config.ai_copilot == Some(false) {
+            if self.lsp.inline.ghost.is_some() {
+                self.dismiss_inline_completion();
+            }
+            return None;
+        }
+
         let composing = !self.preedit_at(Focus::Editor).is_empty();
         let suggest_active = self.preview.markdown.suggest.at.is_some();
         if self.focus != Focus::Editor || !self.vim_typing() || composing || suggest_active {
