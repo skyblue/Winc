@@ -507,6 +507,8 @@ pub struct Config {
     pub ai_reasoning_effort: Option<String>,
     /// 接口的密钥；不需要认证的接口（如本地部署的模型）不设置。
     pub ai_api_key: Option<String>,
+    /// 是否启用 GitHub Copilot 行内补全（`ai.copilot`），默认启用。
+    pub ai_copilot: Option<bool>,
     /// 等待模型响应的最长时间（秒），默认 [`Config::AI_TIMEOUT`]，可用范围见
     /// [`Config::AI_TIMEOUT_RANGE`]。
     pub ai_timeout: Option<u64>,

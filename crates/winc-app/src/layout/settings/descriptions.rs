@@ -173,6 +173,7 @@ impl Setting {
             Setting::GitGenerateCommitMessage => {
                 Some(t!("settings-git-generate-commit-message-desc"))
             }
+            Setting::AiCopilot => Some(t!("settings-ai-copilot-desc")),
             Setting::AiBaseUrl => Some(t!("settings-ai-base-url-desc")),
             Setting::AiApiKey => Some(t!("settings-ai-api-key-desc")),
             Setting::AiProtocol => Some(t!("settings-ai-protocol-desc")),
