@@ -336,12 +336,12 @@ impl App {
 
         // 如果附带命令，向语言服务器执行该命令（用于 Copilot 遥测）
         if let Some(command) = ghost.command {
-            let owner = self.lsp_owner();
-            let hub = self.lsp_hub();
-            let mut hub = hub.borrow_mut();
-            if let Some(key) =
-                self.lsp_find(|k, caps| caps.interactive.inline_completion.then_some(k.clone()))
-            {
+            let key =
+                self.lsp_find(|k, caps| caps.interactive.inline_completion.then_some(k.clone()));
+            if let Some(key) = key {
+                let owner = self.lsp_owner();
+                let hub = self.lsp_hub();
+                let mut hub = hub.borrow_mut();
                 if let Some(session) = self.lsp.sessions.get(&key) {
                     if let Some(sent) = session.documents.values().next() {
                         let request =
