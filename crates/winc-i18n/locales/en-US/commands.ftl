@@ -516,3 +516,5 @@ cmd-new-plugin = Plugins: New Plugin…
 cmd-edit-snippets = Edit Snippets
 cmd-edit-project-snippets = Edit Project Snippets
 completion-kind-snippet = Snippet
+command-copilot-sign-in = GitHub Copilot: Sign In
+command-copilot-sign-out = GitHub Copilot: Sign Out

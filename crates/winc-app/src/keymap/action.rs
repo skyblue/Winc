@@ -370,6 +370,10 @@ pub enum Action {
     LspCodeActions,
     /// 重命名光标处的符号。
     LspRename,
+    /// 登录 GitHub Copilot。
+    CopilotSignIn,
+    /// 退出 GitHub Copilot。
+    CopilotSignOut,
     NextDifference,
     PreviousDifference,
     /// 两个文件的比较中：把光标处的一段改动复制到左侧的文件。

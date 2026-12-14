@@ -159,6 +159,8 @@ pub enum Event {
         /// 发生启动、通信或关闭错误时的说明。
         error: Option<String>,
     },
+    /// Copilot 状态变更通知。
+    CopilotStatus(crate::CopilotStatus),
 }
 
 /// 一台服务器的非阻塞操作句柄。关闭或释放句柄时，后台线程负责回收进程。

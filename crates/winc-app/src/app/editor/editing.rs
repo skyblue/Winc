@@ -345,7 +345,16 @@ impl App {
         if self.combined_active() {
             return self.combined_rows();
         }
-        self.editor.active().map_or(0, |d| d.row_count())
+        let rows = self.editor.active().map_or(0, |d| d.row_count());
+        if let Some(doc) = self.editor.active()
+            && let Some(ghost) = self.lsp.inline.ghost.as_ref()
+            && ghost.doc == doc.id
+            && ghost.revision == doc.revision
+        {
+            rows + ghost.ghost_lines.len()
+        } else {
+            rows
+        }
     }
 
     /// 返回文本区可容纳的行数，至少为 1。
@@ -413,9 +422,22 @@ impl App {
     fn text_hit(&self, x: f32, y: f32, under: bool) -> Option<usize> {
         let doc = self.editor.active()?;
         let t = self.layout.text;
-        let row = (f64::from((y - t.y) / self.fonts.line_height) + doc.scroll_line)
+        let mut row = (f64::from((y - t.y) / self.fonts.line_height) + doc.scroll_line)
             .floor()
             .max(0.0) as usize;
+
+        if let Some(ghost) = self.lsp.inline.ghost.as_ref()
+            && ghost.doc == doc.id
+            && ghost.revision == doc.revision
+        {
+            let n = ghost.ghost_lines.len();
+            if n > 0 && row > ghost.cursor_row {
+                if row <= ghost.cursor_row + n {
+                    return Some(ghost.head);
+                }
+                row -= n;
+            }
+        }
 
         if row >= doc.row_count() {
             return Some(doc.text().end_pos());

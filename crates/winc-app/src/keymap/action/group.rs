@@ -255,6 +255,8 @@ impl Action {
             | LspComplete
             | LspCodeActions
             | LspRename
+            | CopilotSignIn
+            | CopilotSignOut
             | NextDifference
             | PreviousDifference
             | DiffCopyToLeft
@@ -464,7 +466,9 @@ impl Action {
             | Action::LspHover
             | Action::LspComplete
             | Action::LspCodeActions
-            | Action::LspRename => Some(Module::Lsp),
+            | Action::LspRename
+            | Action::CopilotSignIn
+            | Action::CopilotSignOut => Some(Module::Lsp),
             _ => None,
         }
     }

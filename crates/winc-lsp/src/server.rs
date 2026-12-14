@@ -170,6 +170,14 @@ pub const SERVERS: &[Server] = &[
         auto: true,
         section: Some("Lua"),
     },
+    Server {
+        name: "copilot-language-server",
+        args: &["--stdio"],
+        languages: &[],
+        version: Some(&["--version"]),
+        auto: false,
+        section: Some("copilot"),
+    },
 ];
 
 /// 返回名为 `server` 的内置服务器的设置节（见 [`Server::section`]）。不是内置服务器或没有已知

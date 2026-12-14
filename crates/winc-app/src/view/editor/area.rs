@@ -271,6 +271,12 @@ pub(super) fn draw_text_area(app: &mut App, frame: &mut Frame<'_>, index: usize)
                 .lsp_action_line()
                 .filter(|(doc, _)| *doc == id)
                 .map(|(_, line)| line),
+            ghost: app
+                .lsp
+                .inline
+                .ghost
+                .as_ref()
+                .filter(|g| g.doc == id && g.revision == doc.revision),
         };
 
         screen.draw_conflict_tints(frame, &conflicts);
@@ -325,6 +331,44 @@ pub(super) fn draw_text_area(app: &mut App, frame: &mut Frame<'_>, index: usize)
         }
 
         screen.draw_conflict_markers(frame, &conflicts, &mut merge_hits);
+
+        // 绘制行内幽灵补全（首行灰字与下方虚拟幽灵行）
+        if let Some(ghost) = screen.ghost {
+            let lh = screen.lh;
+            let metrics = app.metrics.mono;
+            let lead = (lh - (metrics.ascent + metrics.descent)) / 2.0 + metrics.ascent;
+            let dim_color = app.palette.text_dim;
+            let clip = layout.text;
+
+            if !ghost.first_line.is_empty() {
+                if let Some(caret) = scratch.ime_cursor.or(app.ime.cursor) {
+                    let x = caret.x + caret.w;
+                    let baseline = caret.y + lead;
+                    frame.text(
+                        Font::mono(app.fonts.code),
+                        (x, baseline),
+                        &ghost.first_line,
+                        dim_color,
+                        clip,
+                    );
+                }
+            }
+
+            if !ghost.ghost_lines.is_empty() {
+                let base_y = screen.top_of(ghost.cursor_row) as f32 + lh;
+                for (i, line) in ghost.ghost_lines.iter().enumerate() {
+                    let y = base_y + i as f32 * lh;
+                    let baseline = y + lead;
+                    frame.text(
+                        Font::mono(app.fonts.code),
+                        (screen.origin_x, baseline),
+                        line,
+                        dim_color,
+                        clip,
+                    );
+                }
+            }
+        }
     }
     app.hits.merge = merge_hits;
     app.hits.lsp_diagnostics.extend(scratch.lsp_hits);
@@ -449,6 +493,8 @@ struct Screen<'a> {
     http_mark: Option<(usize, crate::app::editor::http::RunMark)>,
     /// 本文档显示快速修复灯泡的行（从 0 起）；每帧查询一次，供各行共用。
     lsp_action: Option<usize>,
+    /// 当前文档的行内补全幽灵状态。
+    ghost: Option<&'a crate::app::lsp::inline::InlineGhost>,
 }
 
 /// 行尾可点击的区域及其所在的行。
@@ -629,8 +675,17 @@ impl Screen<'_> {
     ///
     /// 按 `f64` 计算：显示行号可超过 2²⁴，`f32` 无法逐一表示。
     fn top_of(&self, row: usize) -> f64 {
-        let rows = row as f64 - self.first_row as f64;
+        let rows = self.virtual_row(row) - self.virtual_row(self.first_row);
         f64::from(self.text_rect.y) + rows * f64::from(self.lh) - f64::from(self.offset)
+    }
+
+    /// 计入虚拟幽灵行之后的行号位置。
+    fn virtual_row(&self, row: usize) -> f64 {
+        let extra = match self.ghost {
+            Some(g) if row > g.cursor_row => g.ghost_lines.len() as f64,
+            _ => 0.0,
+        };
+        row as f64 + extra
     }
 
     /// 行 `line` 第一段的顶边。

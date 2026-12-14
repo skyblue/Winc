@@ -279,6 +279,8 @@ impl Action {
             LspComplete => t!("cmd-lsp-complete"),
             LspCodeActions => t!("cmd-lsp-code-actions"),
             LspRename => t!("cmd-lsp-rename"),
+            CopilotSignIn => t!("command-copilot-sign-in"),
+            CopilotSignOut => t!("command-copilot-sign-out"),
             NextDifference => t!("cmd-next-difference"),
             PreviousDifference => t!("cmd-previous-difference"),
             DiffCopyToLeft => t!("cmd-diff-copy-to-left"),
